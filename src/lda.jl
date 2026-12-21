@@ -22,7 +22,7 @@ Average the mean field over `x_beg ≤ x ≤ x_end`. `method=:legacy` reproduces
 estimator of arXiv:2511.12339 exactly: forward phase differences on `ψ[2:N]`, density from the mean of
 `√(ħgn/m)`, and indices `floor(x/dx)+1 : floor(x/dx)` (1-based).
 """
-function local_fluid(s::Setup{T}, ψ, x_beg, x_end; method::Symbol=:mean) where {T}
+function local_fluid(s::Setup1D{T}, ψ, x_beg, x_end; method::Symbol=:mean) where {T}
     pol, dx = s.pol, s.grid.dx
     if method === :legacy
         θ = _unwrap(angle.(ψ[2:end]))

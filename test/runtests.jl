@@ -551,3 +551,9 @@ using DrivenDissipativeNoise, Test, FFTW, Statistics, LinearAlgebra, DelimitedFi
         @test dn.k0 > p0.m * 1.0 / ħ                                             # heavier than the parabola at k > 0
     end
 end
+
+include("test_twod.jl")
+include("test_radial.jl")
+include("test_probe2d.jl")
+include("test_twa2d.jl")
+include("test_excitonphoton.jl")

@@ -9,7 +9,8 @@
   "contributors": [
     {"name": "Burkhard, Mattheus", "type": "Researcher"},
     {"name": "Kroj, Malte", "type": "Researcher"},
-    {"name": "Gil de Oliveira, Marcos", "orcid": "0009-0006-4225-8706", "type": "Researcher"}
+    {"name": "Gil de Oliveira, Marcos", "orcid": "0009-0006-4225-8706", "type": "Researcher"},
+    {"name": "Guerrero, Killian", "type": "Researcher"}
   ],
   "keywords": ["driven-dissipative systems", "quantum noise", "truncated Wigner", "Bogoliubov theory", "exciton-polaritons", "analogue gravity"],
   "related_identifiers": [

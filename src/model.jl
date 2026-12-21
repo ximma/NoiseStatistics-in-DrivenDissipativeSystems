@@ -6,31 +6,62 @@
 # Wigner-ordering mean-field shift, as in the codes of arXiv:2511.12339 and arXiv:2512.17807. The last term is the
 # truncated-Wigner noise, with ⟨ξξ*⟩ = δ_{xx'} δ(t−t'). It is switched on only for TWA runs.
 # Integration uses Strang splitting from GeneralizedGrossPitaevskii.jl.
+#
+# The same equation holds on a 2D grid (x = (x, y), k² = kx² + ky², arrays laid out
+# (Nx, Ny)), with dx replaced by the cell volume dV = dx dy (`cellvolume`) in the Wigner
+# shift and the noise. In 1D, dV is exactly dx, and the 1D numerics are unchanged.
+#
+# Splitting accuracy: GGP's potential half-step uses |ψ|² from the start of the sub-step,
+# while the pump and the damping change it during the sub-step. A homogeneous stationary
+# state converges as dt², an inhomogeneous one (horizon, vortex) only as dt: 3.6e-5, 1.8e-5,
+# 9.1e-6 at dt = 0.02, 0.01, 0.005 on a 1D LP flow (test_excitonphoton.jl); about 1e-4 in n near
+# the core of a C = 2 vortex at dt = 0.01 (test_probe2d.jl). Bogoliubov frequencies
+# extracted from the dynamics also carry a first-order error: Im ω is off by ≈ g n (gn − δ) dt/4, independently of γ, and Re ω by an
+# amount ∝ γ dt (4.5e-5 and 9e-6 ps⁻¹ at dt = 0.01, gn = 0.15 ps⁻¹, δ = 0.03 ps⁻¹; it vanishes
+# for g = 0). See test_twod.jl, which extrapolates in dt.
 
 const GGP = GeneralizedGrossPitaevskii
 
 """
-    Setup
+    Setup{T,G,A,C}
 
 A complete simulated geometry: polariton parameters, grid, pump frequency, real potential
-`V(x)`, amplitude damping `κ(x)` (γ/2 included) and static pump profile `F(x)`.
-Build one with [`make_setup`](@ref) or a paper configuration such as
-[`burkhard2026`](@ref).
+`V(r)`, amplitude damping `κ(r)` (γ/2 included) and static pump profile `F(r)`, all arrays of
+the grid's shape ([`spatial_size`](@ref)). Build one with [`make_setup`](@ref) or a paper
+configuration such as [`burkhard2026`](@ref).
+
+Type parameters: element type `T`, grid type `G <: AbstractGrid{T}`, real array type `A`
+(`V`, `κ`, `Vres`) and complex array type `C` (`F`). `Setup{Float64}` matches any grid;
+[`Setup1D`](@ref) and [`Setup2D`](@ref) fix the dimension. Methods that are intrinsically
+one-dimensional (LDA, scattering, dense Bogoliubov, noise and Lyapunov, phonons, design)
+are defined for `Setup1D` only, so a 2D setup raises a `MethodError`.
 """
-struct Setup{T<:AbstractFloat}
+struct Setup{T<:AbstractFloat,G<:AbstractGrid{T},A<:AbstractArray{T},C<:AbstractArray{Complex{T}}}
     pol::Polariton{T}
-    grid::Grid{T}
+    grid::G
     ωp::T
-    V::Vector{T}
-    κ::Vector{T}
-    F::Vector{Complex{T}}
+    V::A
+    κ::A
+    F::C
     wigner_shift::Bool
     pump::Any                 # pump description, kept for reference
     description::String
-    Vres::Vector{T}           # frozen reservoir potential g_r n_r(x) (ps⁻¹); zero by default
+    Vres::A                   # frozen reservoir potential g_r n_r(r) (ps⁻¹); zero by default
 end
-Setup{T}(pol, grid, ωp, V, κ, F, wigner_shift, pump, description) where {T} =
-    Setup{T}(pol, grid, ωp, V, κ, F, wigner_shift, pump, description, zeros(T, grid.N))
+function Setup{T}(pol, grid::AbstractGrid{T,D}, ωp, V, κ, F, wigner_shift, pump, description,
+    Vres=zeros(T, spatial_size(grid))) where {T,D}
+    V, κ, Vres = convert(Array{T,D}, V), convert(Array{T,D}, κ), convert(Array{T,D}, Vres)
+    F = convert(Array{Complex{T},D}, F)
+    sz = spatial_size(grid)
+    all(a -> size(a) == sz, (V, κ, F, Vres)) || throw(DimensionMismatch("V, κ, F and Vres must have size $sz"))
+    Setup{T,typeof(grid),Array{T,D},Array{Complex{T},D}}(convert(Polariton{T}, pol), grid, convert(T, ωp), V, κ, F,
+        wigner_shift, pump, convert(String, description), Vres)
+end
+
+"""`Setup` on a 1D [`Grid`](@ref): the domain of the intrinsically 1D methods."""
+const Setup1D{T} = Setup{T,Grid{T}}
+"""`Setup` on a [`Grid2D`](@ref)."""
+const Setup2D{T} = Setup{T,Grid2D{T}}
 
 """
     remake(s; F=s.F, V=s.V, κ=s.κ, Vres=s.Vres, pump=s.pump, description=s.description)
@@ -38,13 +69,14 @@ Setup{T}(pol, grid, ωp, V, κ, F, wigner_shift, pump, description) where {T} =
 Copy of setup `s` with some fields replaced: e.g. a designed pump profile `F`, or the frozen
 reservoir potential `Vres` (see [`reservoir_steady_state`](@ref)).
 """
-remake(s::Setup{T}; F=s.F, V=s.V, κ=s.κ, Vres=s.Vres, pump=s.pump, description=s.description) where {T} =
-    Setup{T}(s.pol, s.grid, s.ωp, Vector{T}(V), Vector{T}(κ), Vector{Complex{T}}(F), s.wigner_shift, pump, String(description), Vector{T}(Vres))
+remake(s::Setup{T,<:AbstractGrid{T,D}}; F=s.F, V=s.V, κ=s.κ, Vres=s.Vres, pump=s.pump, description=s.description) where {T,D} =
+    Setup{T}(s.pol, s.grid, s.ωp, Array{T,D}(V), Array{T,D}(κ), Array{Complex{T},D}(F), s.wigner_shift, pump, String(description), Array{T,D}(Vres))
 
 """
     make_setup(pol, grid; ωp, pump, defects=(), absorbers=(), wigner_shift=true, description="")
 
-Assemble a [`Setup`](@ref). `pump` is a [`StepPump`](@ref) or an explicit vector `F(x)`.
+Assemble a 1D [`Setup`](@ref). `pump` is a [`StepPump`](@ref) or an explicit vector `F(x)`.
+For a [`Grid2D`](@ref), see the 2D method in `geometry2d.jl`.
 """
 function make_setup(pol::Polariton{T}, grid::Grid{T}; ωp, pump, defects=(), absorbers=(),
     wigner_shift::Bool=true, description::AbstractString="") where {T}
@@ -77,7 +109,8 @@ column, in Float64, whatever the working precision.
 
 An optional `extra(x, t)` returns an arbitrary additional source F_extra(x, t) (a complex
 vector on the grid `x`, in the package convention `i∂ₜψ = … + F`). It is evaluated on the
-host at every half-step, e.g. for moving wavepackets.
+host at every half-step, e.g. for moving wavepackets. On a 2D grid it receives the x axis
+only and must return an `Nx × Ny` array.
 
 GGP's generic pump kernel is slow on CPUs for anything beyond an array lookup, so this
 type overrides `evaluate_pump!`. On the CPU it fills columns with threads; on other array
@@ -118,7 +151,7 @@ function GGP.evaluate_pump!(prob::GGP.GrossPitaevskiiProblem{N,M,T1,T2,T3,T4,T5,
     τ = Float64(t) + p.t_shift
     h = eltype(p.F)(envelope(p, τ))
     if p.Fs === nothing
-        @. dest = -im * p.F * h
+        _fill_static!(dest, p.F, h)
     else
         @. p.ph_host = cis(-p.ω * τ)
         copyto!(p.ph, p.ph_host)
@@ -131,26 +164,46 @@ function GGP.evaluate_pump!(prob::GGP.GrossPitaevskiiProblem{N,M,T1,T2,T3,T4,T5,
     nothing
 end
 
+_fill_static!(dest::AbstractArray, F, h) = (@. dest = -im * F * h; nothing)
+function _fill_static!(dest::Array, F::Array, h)          # threaded for large (2D) grids
+    if length(F) < 2^15
+        @inbounds @simd for i in eachindex(F)
+            dest[i] = -im * F[i] * h
+        end
+    else
+        Threads.@threads :static for c in collect(Iterators.partition(eachindex(F), cld(length(F), Threads.nthreads())))
+            @inbounds @simd for i in c
+                dest[i] = -im * F[i] * h
+            end
+        end
+    end
+    nothing
+end
+
+# `F` has the D spatial dims; `Fs` has them too (one probe), or D + 1 with probes batched
+# along the trailing dim.
 function _fill_pump!(dest::Array, F, Fs, ph, h)
-    if ndims(Fs) == 1
+    if ndims(Fs) == ndims(F)
         @inbounds @simd for i in eachindex(F)
             dest[i] = -im * (F[i] * h + Fs[i] * ph[1])
         end
     else
-        Threads.@threads :static for b in axes(Fs, 2)
+        n = length(F)
+        Fm, Fsm, dm = vec(F), reshape(Fs, n, :), reshape(dest, n, :)
+        Threads.@threads :static for b in axes(Fsm, 2)
             phb = ph[b]
-            @inbounds @simd for i in axes(Fs, 1)
-                dest[i, b] = -im * (F[i] * h + Fs[i, b] * phb)
+            @inbounds @simd for i in axes(Fsm, 1)
+                dm[i, b] = -im * (Fm[i] * h + Fsm[i, b] * phb)
             end
         end
     end
 end
 # generic arrays (e.g. GPU): one broadcast
 function _fill_pump!(dest::AbstractArray, F, Fs, ph, h)
-    if ndims(Fs) == 1
+    if ndims(Fs) == ndims(F)
         @. dest = -im * (F * h + Fs * $(Array(ph))[1])
     else
-        @. dest = -im * (F * h + Fs * $(transpose(ph)))
+        @. dest = -im * (F * h + Fs * $(reshape(ph, ntuple(_ -> 1, ndims(F))..., :)))
     end
     nothing
 end
@@ -159,26 +212,31 @@ end
 # Equation terms for GGP (array lookups by grid index; work on CPU and GPU)
 # ---------------------------------------------------------------------------------------
 
-@inline _idx(r, p) = unsafe_trunc(Int, r[1] * p.invdx + 0.5) + 1
+# grid index of the point r (a D-tuple), one integer per axis
+@inline _idx(r, p) = ntuple(d -> unsafe_trunc(Int, r[d] * p.invd[d] + 0.5) + 1, Val(length(p.invd)))
 
+# kinetic(pol, |k|) − δ₀, with |k|² = Σ_d k_d²
 @inline function gpe_dispersion(k, p)
-    k2 = k[1]^2
+    k2 = sum(abs2, k)
     if p.lp                                        # lower polariton (see `kinetic`)
         εC = p.dxc + p.aph * k2
         return (εC - sqrt(εC^2 + p.Ω2)) / 2 - p.e0 - p.δ0
     end
     p.ħ2m * k2 - p.δ0
 end
-gpe_potential(r, p) = (i = _idx(r, p); @inbounds p.V[i] - im * p.κ[i])
+gpe_potential(r, p) = (i = _idx(r, p); @inbounds p.V[i...] - im * p.κ[i...])
 gpe_nonlinearity(ψ, p) = p.g * (abs2(first(ψ)) - p.shift)
-gpe_noise(ψ, r, p) = (i = _idx(r, p); @inbounds sqrt(p.κ[i] * p.invdx))
+gpe_noise(ψ, r, p) = (i = _idx(r, p); @inbounds sqrt(p.κ[i...] * p.invdV))
 
+# Parameters of the GGP term functions. `invd` holds the inverse spacings per axis (µm⁻¹),
+# `invdV` = 1/cellvolume (µm⁻ᴰ), which sets the noise normalisation and the Wigner shift.
 function gpe_param(s::Setup, u0=s.F)
     R = real(eltype(u0))
     lp = !is_parabolic(s.pol); c = lp ? _lpconst(s.pol) : (; Ω=0.0, d=0.0, aph=0.0, e0=0.0)
+    dV = cellvolume(s.grid)
     (; ħ2m=R(s.pol.ħ / (2s.pol.m)), lp, dxc=R(c.d), aph=R(c.aph), Ω2=R(c.Ω^2), e0=R(c.e0),
-        δ0=R(detuning0(s)), g=R(s.pol.g), invdx=R(1 / s.grid.dx),
-        shift=R(s.wigner_shift ? 1 / s.grid.dx : 0), V=_like(u0, s.V .+ s.Vres), κ=_like(u0, s.κ))
+        δ0=R(detuning0(s)), g=R(s.pol.g), invd=map(d -> R(1 / d), spacings(s.grid)), invdV=R(1 / dV),
+        shift=R(s.wigner_shift ? 1 / dV : 0), V=_like(u0, s.V .+ s.Vres), κ=_like(u0, s.κ))
 end
 
 """
@@ -197,12 +255,13 @@ end
     evolve(s, u0, tspan; dt, nsaves=1, save_start=false, probe=nothing, noise=false,
            envelope=(A=0, τ=1), rng=nothing, show_progress=false)
 
-Integrate the GPE of setup `s` from `u0` (an `N` vector, or an `N × B` matrix holding B
+Integrate the GPE of setup `s` from `u0` (an array of the grid's shape, e.g. an `N` vector
+in 1D or an `Nx × Ny` matrix in 2D, or with one more trailing dimension holding B
 independent trajectories) over `tspan` (ps) with Strang splitting. It returns `(ts, ψ)`,
 where `ψ` has size `(size(u0)..., nsaves + save_start)`.
 
 - `probe`: a [`GaussianProbe`](@ref), or a vector of them (one per column of `u0`).
-- `noise=true`: add truncated-Wigner noise √(κ/dx) ξ.
+- `noise=true`: add truncated-Wigner noise √(κ/dV) ξ, dV = [`cellvolume`](@ref) (dx in 1D).
 - `envelope`: start-up boost h(t) = 1 + A e^{-t/τ} of the static pump.
 - `extra`: additional source `(x, t) -> F_extra` (see [`PolaritonPump`](@ref)).
 - `pump_timing=:ggp` evaluates the pump one step late, like plain GGP v0.1.0. Use it only to
@@ -221,6 +280,16 @@ function evolve(s::Setup, u0::AbstractArray, tspan; dt, nsaves::Integer=1, save_
     ts, first(sol)
 end
 
+# ---- hook for the dynamic reservoir (excitonphoton.jl) ------------------------------------------
+# One time step of the loops below. Without a dynamic reservoir (every 1D and LP code path) it is
+# exactly `GGP.step!`. If the GGP parameters carry a field `res` (a `ReservoirState`), the step is
+# wrapped in two reservoir half-steps; that method is defined in excitonphoton.jl.
+_step!(iter, t, dt) = _step!(_reservoir(iter.prob.param), iter, t, dt)
+_step!(::Nothing, iter, t, dt) = GGP.step!(iter, t, dt)
+_reservoir(p::NamedTuple) = haskey(p, :res) ? p.res : nothing
+_reservoir(p) = nothing
+# -----------------------------------------------------------------------------------------------
+
 # Fixed-step time loop, in place of `GGP.solve!`. GGP v0.1.0 advanced t before each step,
 # calling `step!(iter, t, dt)` for the step from t − dt to t, so the pump was evaluated at
 # t + dt/2 and t + dt, one step late; GGP ≥ 0.2 calls `step!(iter, t − dt, dt)`. This loop
@@ -234,7 +303,7 @@ function _solve!(iter)
     for n in 1:(size(first(iter.result), nd) - s0)
         for _ in 1:iter.steps_per_save
             t += dt
-            GGP.step!(iter, t, dt)
+            _step!(iter, t, dt)
             GGP._next!(iter.progress)
         end
         for (r, u) in zip(iter.result, iter.u)
@@ -262,7 +331,7 @@ function gpe_problem(s::Setup, u0::AbstractArray, dt; probe=nothing, noise::Bool
     param = gpe_param(s, u0)
     u = (complex.(u0),)
     kw = noise ? (; position_noise_func=gpe_noise, noise_prototype=similar.(u)) : (;)
-    GGP.GrossPitaevskiiProblem(u, (real(eltype(u0))(s.grid.L),); dispersion=gpe_dispersion, potential=gpe_potential,
+    GGP.GrossPitaevskiiProblem(u, map(real(eltype(u0)), lengths(s.grid)); dispersion=gpe_dispersion, potential=gpe_potential,
         nonlinearity=gpe_nonlinearity, pump, param, kw...)
 end
 
@@ -299,7 +368,7 @@ end
 function advance!(st::Stepper, n::Integer)
     for _ in 1:n
         st.t += st.dt
-        GGP.step!(st.iter, st.t, st.dt)            # same sequence as `_solve!`
+        _step!(st.iter, st.t, st.dt)               # same sequence as `_solve!`
     end
     st
 end

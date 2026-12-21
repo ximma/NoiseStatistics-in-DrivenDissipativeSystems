@@ -26,7 +26,7 @@ Start from the steady state `ψss` and switch on `probe` (one [`GaussianProbe`](
 vector of probes run as independent batch columns). Return the deviations `ψ(t_j) − ψss`
 as an `N × nsamples` matrix, or `N × B × nsamples` for B probes.
 """
-function probe_samples(s::Setup, ψss::AbstractVector, probe; protocol::ProbeProtocol=ProbeProtocol())
+function probe_samples(s::Setup1D, ψss::AbstractVector, probe; protocol::ProbeProtocol=ProbeProtocol())
     pr = protocol
     B = probe isa AbstractVector ? length(probe) : 1
     u0 = B == 1 && !(probe isa AbstractVector) ? copy(ψss) : repeat(ψss, 1, B)
@@ -75,7 +75,7 @@ Same physics as [`probe_samples`](@ref) followed by [`demodulate`](@ref) at ±ω
 
 Returns `(plus, minus)`, two `N × B` matrices (column b: probe b demodulated at ±ω_b).
 """
-function probe_demodulated(s::Setup, ψss::AbstractVector, probes::AbstractVector{<:GaussianProbe};
+function probe_demodulated(s::Setup1D, ψss::AbstractVector, probes::AbstractVector{<:GaussianProbe};
     protocol::ProbeProtocol=ProbeProtocol(), T::Type{<:AbstractFloat}=Float64, array=identity)
     pr = protocol
     B = length(probes)
@@ -112,7 +112,7 @@ matrix of |·|² spatial spectra on `kaxis(grid)`. These are the rows of Fig. 2a
 arXiv:2511.12339 before normalisation. The time-phase origin is the one of
 [`demodulate`](@ref), so `|·|²` is identical to `probe_readout(probe_samples(…))`.
 """
-function probe_scan(s::Setup, ψss::AbstractVector, probes::AbstractVector{<:GaussianProbe};
+function probe_scan(s::Setup1D, ψss::AbstractVector, probes::AbstractVector{<:GaussianProbe};
     batch::Integer=16, windows=(up=(70.0, 370.0), down=(401.0, 601.0)), convention::Symbol=:grid,
     protocol::ProbeProtocol=ProbeProtocol(), T::Type{<:AbstractFloat}=Float64, progress::Bool=false)
     N, P = s.grid.N, length(probes)
@@ -138,7 +138,7 @@ Probes exactly on resonance with the incoming upstream mode `in`. For each frequ
 x, closest to the fluid's own wavevector. Frequencies below the upstream gap (no such
 root) are skipped. Returns a vector of [`GaussianProbe`](@ref).
 """
-function incident_probes(s::Setup, up::LocalFluid, ωs; x0, σ=5.0, F, krange=(-3.0, 3.0))
+function incident_probes(s::Setup1D, up::LocalFluid, ωs; x0, σ=5.0, F, krange=(-3.0, 3.0))
     probes = GaussianProbe{Float64}[]
     for ω in ωs
         ks = filter(k -> group_velocity(up, k, +1) > 0, lda_roots(up, ω, +1; krange))

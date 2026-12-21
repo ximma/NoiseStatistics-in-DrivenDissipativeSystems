@@ -70,7 +70,7 @@ end
 The static pump F(x) for which `ψ` is an exact stationary state of setup `s` (spectral
 kinetic term, potential, frozen reservoir, losses and Wigner shift included).
 """
-function exact_pump(s::Setup{T}, ψ::AbstractVector) where {T}
+function exact_pump(s::Setup1D{T}, ψ::AbstractVector) where {T}
     g = s.pol.g
     shift = s.wigner_shift ? 1 / s.grid.dx : zero(T)
     Kψ = ifft(kinetic.(Ref(s.pol), s.grid.k) .* fft(ψ))
@@ -83,7 +83,7 @@ end
 Pump band-limited to |k| ≤ `kmax` (µm⁻¹): the spatial frequencies an imaging system of
 numerical aperture NA transmits are |k| ≤ 2π NA/λ.
 """
-lowpass_pump(s::Setup, F, kmax) = ifft(fft(F) .* (abs.(s.grid.k) .<= kmax))
+lowpass_pump(s::Setup1D, F, kmax) = ifft(fft(F) .* (abs.(s.grid.k) .<= kmax))
 
 """
     designed_setup(pol, grid; δ0, v, c, β=0, defects=(), absorbers=(), fix=nothing,
@@ -113,7 +113,7 @@ less than `tol` (relative). Returns `(s, ψ)` with the converged reservoir in `s
 The fixed-point iteration diverges when the loop gain (the static density response to V_res)
 exceeds 1 even if the state is stable; it then warns. Use [`reservoir_newton`](@ref).
 """
-function reservoir_steady_state(s::Setup, ψ0; β, iters::Integer=20, T=2000.0, dt=0.01, tol=1e-9, mix=0.5)
+function reservoir_steady_state(s::Setup1D, ψ0; β, iters::Integer=20, T=2000.0, dt=0.01, tol=1e-9, mix=0.5)
     ψ = ψ0
     s = remake(s; Vres=β .* s.pol.g .* abs2.(ψ))
     δ = Inf
@@ -131,7 +131,7 @@ end
 """Jacobian of the stationary GPE in (δψ, δψ*) when the reservoir V_res = β g |ψ|² follows the
 density adiabatically: the Bogoliubov matrix plus the reservoir's (Wigner-shift free) β g terms.
 Its eigenvalues give the stability against perturbations slower than the reservoir lifetime."""
-function reservoir_jacobian(s::Setup, ψ0::AbstractVector; β)
+function reservoir_jacobian(s::Setup1D, ψ0::AbstractVector; β)
     J = bogoliubov_matrix(s, ψ0); N = s.grid.N; bg = β * s.pol.g
     for i in 1:N
         J[i, i] += bg * abs2(ψ0[i]); J[i, N+i] += bg * ψ0[i]^2
@@ -149,7 +149,7 @@ equation `exact_pump(s, ψ) = s.F` (continuous-time fixed point, no time-step er
 `(s, ψ)` with `s.Vres` set. Throws if it does not converge, which near ψ0 signals a fold of the
 self-consistent branch (the slowest eigenvalue of the reservoir Jacobian goes to zero there).
 """
-function reservoir_newton(s::Setup, ψ0::AbstractVector; β, tol=1e-12, maxit::Integer=40)
+function reservoir_newton(s::Setup1D, ψ0::AbstractVector; β, tol=1e-12, maxit::Integer=40)
     withres(ψ) = remake(s; Vres=β .* s.pol.g .* abs2.(ψ))
     resid(ψ) = s.F .- exact_pump(withres(ψ), ψ)
     N = s.grid.N; ψ = Vector{ComplexF64}(ψ0); r = Inf

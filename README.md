@@ -3,7 +3,7 @@
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24301904.svg)](https://doi.org/10.5281/zenodo.24301904)
 
 The Julia package DrivenDissipativeNoise computes the statistics of the quantum noise of driven-dissipative bosonic
-fields in one dimension. A coherent pump sustains a stationary field against losses; the losses let the noise of the environment in,
+fields in one and two dimensions. A coherent pump sustains a stationary field against losses; the losses let the noise of the environment in,
 and the nonlinearity of the field mixes this noise into correlated excitations. The package computes the stationary
 field, its collective excitations, the noise they carry with every input of the environment, and what a detector
 records of it, and it checks the linear theory against stochastic simulations of the full nonlinear equation.
@@ -13,6 +13,7 @@ the parameters of the GaAs sample used in experiments Refs. [3–7]. The fluid i
 controlled amplitude and phase, so that its flow, and in particular acoustic horizons where it turns from subsonic to
 supersonic, can be designed all-optically. The Hawking effect at such a horizon, the mixing of positive- and
 negative-norm excitations by the stationary flow, is the main physical application of these tests [1, 2].
+In two dimensions the pump can also carry orbital angular momentum and sustain a vortex, whose core holds waves of negative energy [6].
 The applicability of the package extends much beyond this demanding and restrictive application.
 
 Units are µm, ps and meV; frequencies are in ps⁻¹, in the frame rotating at the pump frequency. Time integration uses
@@ -21,7 +22,7 @@ trajectories, CPU and GPU).
 
 ## Computes
 
-The field obeys the driven-dissipative Gross–Pitaevskii equation in the frame of the pump,
+The field obeys the driven-dissipative Gross–Pitaevskii equation in the frame of the pump, written here in one dimension,
 
     i∂ₜψ = [e(−i∂ₓ) − δ₀ + V(x) + V_res(x) − iκ(x) + g(|ψ|² − 1/dx)] ψ + F(x) + √(κ(x)/dx) ξ(x, t),
 
@@ -45,6 +46,23 @@ pump F. The package treats it in three ways that share the same grid and operato
 Stimulated scattering is also simulated in the time domain: probe runs with frequency-resolved readout
 (`probe_scan`), mode-resolved scattering coefficients and norm fluxes, and ringdown of wavepackets (`ringdown`).
 
+In two dimensions (`Grid2D`) the same equation is integrated in time, and flows with a symmetry axis have a solver of
+their own.
+
+- **Vortices and other pumped flows.** Pumps with a winding number and any radial profile (`VortexPump`), or any array;
+  stationary states with the exciton reservoir following the density (`reservoir_relax`).
+- **Probes.** Weak probes of any shape and frequency, run together as one batch (`probe_tones`), and the decomposition of the
+  response into angular momenta (`ring_response`).
+- **Axisymmetric flows.** For each angular momentum m the fluctuations obey a radial equation, solved without time
+  stepping: spectrum (`radial_eigs`) and response to a probe (`radial_response`).
+- **Truncated Wigner in two dimensions**, with vacuum noise, recorded along a cut, in one transverse mode or in angular momenta
+  (`line_cut`, `ky0_mode`, `ring_modes`).
+- **Excitons and photons.** The two coupled fields of the microcavity, with a reservoir that evolves in time
+  (`ExcitonPhoton`, `ep_relax`), in one or two dimensions and without noise. This is the model of the
+  [ddGPE](https://github.com/Quantum-Optics-LKB/ddGPE) code.
+
+The linear noise theory (loss ports, lattice phonons, detected modes, entanglement) is available in one dimension only in this version.
+
 The equations, conventions and functions are described in [docs/methods.md](docs/methods.md).
 
 ## Systematics
@@ -56,12 +74,15 @@ The equations, conventions and functions are described in [docs/methods.md](docs
 | Linear noise theory against truncated Wigner (512 trajectories), uniform fluid, vacuum inputs | occupations agree within the statistical error at every wavevector, median deviation 0.5σ ([examples/uniform_fluid.jl](examples/uniform_fluid.jl)) |
 | Momentum correlations of Ref. [2] from truncated-Wigner trajectories | the Hawking–partner lines of Fig. 2(c) of Ref. [2] appear at 2×10⁴ trajectories (9 min) ([examples/reproduce_momentum_correlations.jl](examples/reproduce_momentum_correlations.jl)) |
 | Exact linear response against probe simulations of the full equation | agreement to 3×10⁻⁴; Bogoliubov norm balance closes to 0.2 % |
+| Two-dimensional vortex of charge 4 and its response to an off-centre probe, against the radial equations | density within 3×10⁻⁴ of its maximum; response within 4×10⁻³ for 23 angular momenta at two frequencies ([examples/vortex_probe.jl](examples/vortex_probe.jl)) |
+| Two-dimensional truncated Wigner of a uniform fluid against the linear theory | occupations of the modes uniform along y agree within the statistical error, about 0.01 per mode ([test/test_twa2d.jl](test/test_twa2d.jl)) |
 | Time step of the Strang splitting | dt = 0.01 ps changes probe readouts by ≤ 10⁻³ relative to dt = 0.005 ps |
 | Single precision | not suitable for probe runs; usable for truncated Wigner after a comparison with double precision |
 | Truncated Wigner and linear theory on the same flow | the Wigner noise adds g/dx to the interaction energy on average; the comparison runs the simulation with V lowered by g/dx ([docs/methods.md](docs/methods.md), §6.3) |
 
 Run times on a laptop (Apple M4, 4 threads): stationary state of the geometry of Ref. [1] (N = 2048) about 40 s;
-full Bogoliubov spectrum about 50 s; exact linear response 40 ms per frequency; a 294-frequency probe scan 21 min.
+full Bogoliubov spectrum about 50 s; exact linear response 40 ms per frequency; a 294-frequency probe scan 21 min; the
+two-dimensional vortex and its two probes (192 × 192 points) under a minute.
 
 ## Examples
 
@@ -82,7 +103,12 @@ julia -t 4 --project=examples examples/uniform_fluid.jl
   from the ringdown of a wavepacket in the full equation, and from a pole fit of the driven response.
 - [reproduce_momentum_correlations.jl](examples/reproduce_momentum_correlations.jl): the momentum correlations of the
   light emitted by the horizon of Ref. [2], Fig. 2(c), from truncated-Wigner trajectories.
+- [vortex_probe.jl](examples/vortex_probe.jl): a vortex of charge 4 in two dimensions, and the waves that a second laser
+  focused next to its core excites. Below the pump frequency the response stays in the core, mostly in waves that turn
+  against the fluid and have negative energy [6]; well above it, the waves leave the core and propagate outwards. Each
+  angular momentum is compared with the radial equation.
 
+![Probed vortex](docs/figures/vortex_probe.png)
 ![Uniform fluid](docs/figures/uniform_fluid.png)
 ![Quasinormal mode, three ways](docs/figures/qnm_three_ways.png)
 ![Inverse design](docs/figures/inverse_design.png)
@@ -97,7 +123,7 @@ Pkg.add(url="https://github.com/ximma/NoiseStatistics-in-DrivenDissipativeSystem
 
 and then `using DrivenDissipativeNoise`.
 
-Julia 1.11 or later (GeneralizedGrossPitaevskii.jl v0.2.1 is installed from its repository through `[sources]`). Tests: `julia --project -e 'using Pkg; Pkg.test()'` (about a minute).
+Julia 1.11 or later (GeneralizedGrossPitaevskii.jl v0.2.1 is installed from its repository through `[sources]`). Tests: `julia --project -e 'using Pkg; Pkg.test()'` (about three minutes).
 
 ## Citing
 
@@ -110,10 +136,13 @@ of the methods you use.
 ## Contributors
 
 - Maxime J. Jacquet (then at Laboratoire Kastler Brossel), author, [ORCID 0000-0003-0977-7054](https://orcid.org/0000-0003-0977-7054).
-- Mattheus Burkhard (then at BEC-Center Trento) and Malte Kroj (the at Laboratoire Kastler Brossel) wrote the simulations of Ref. [1], whose stimulated-scattering and ringdown
+- Mattheus Burkhard (then at BEC-Center Trento) and Malte Kroj (then at Laboratoire Kastler Brossel) wrote the simulations of Ref. [1], whose stimulated-scattering and ringdown
   protocols this package follows.
 - Marcos Gil de Oliveira (then at Laboratoire Kastler Brossel, [marcsgil](https://github.com/marcsgil), [ORCID 0009-0006-4225-8706](https://orcid.org/0009-0006-4225-8706))
   wrote GeneralizedGrossPitaevskii.jl and the truncated-Wigner protocol of Ref. [2].
+- Killian Guerrero ([kguerrer](https://github.com/kguerrer)) wrote, with collaborators, the simulation code
+  [ddGPE](https://github.com/Quantum-Optics-LKB/ddGPE), whose exciton–photon model and sample parameters are implemented
+  here and against which the two-dimensional part was checked.
 <!-- END CREDITS -->
 
 ## References

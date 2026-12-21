@@ -34,7 +34,7 @@ struct Detector
     E::Matrix{ComplexF64}
     dx::Float64
 end
-function Detector(name, s::Setup, xr, kr)
+function Detector(name, s::Setup1D, xr, kr)
     x, dx = s.grid.x, s.grid.dx
     idx = findfirst(>=(xr[1]), x):findlast(<=(xr[2]), x)
     La = length(idx) * dx
@@ -67,7 +67,7 @@ struct OutputNoise{T,H}
     D::Vector{T}
     hadj::H
 end
-function OutputNoise(s::Setup, ψ0::AbstractVector; noise::NoiseModel=NoiseModel(s), output_fraction=0.5,
+function OutputNoise(s::Setup1D, ψ0::AbstractVector; noise::NoiseModel=NoiseModel(s), output_fraction=0.5,
     M=bogoliubov_matrix(s, ψ0))
     κd = output_fraction .* noise.κr
     OutputNoise(s, Vector{ComplexF64}(ψ0), sqrt.(2 .* vcat(κd, κd)), noise_diagonal(s, noise),
@@ -213,7 +213,7 @@ struct DetectionBasis
     E::Matrix{ComplexF64}                       # grid vectors e_q (N × Q), zero outside the aperture
     lookup::Dict{Tuple{Int,Int,Int},Int}
 end
-function DetectionBasis(s::Setup, dets)
+function DetectionBasis(s::Setup1D, dets)
     x, dx, N = s.grid.x, s.grid.dx, s.grid.N
     modes = Dict{Tuple{Int,Int,Int},Float64}()
     for d in dets, kq in d.k

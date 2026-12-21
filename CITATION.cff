@@ -3,8 +3,8 @@ message: "If you use this software, please cite the archived release below and t
 title: "Noise statistics in driven-dissipative systems: the Julia package DrivenDissipativeNoise, with polariton horizons"
 type: software
 license: MIT
-version: 0.1.0
-date-released: 2026-11-17
+version: 0.2.0
+date-released: 2026-12-21
 doi: 10.5281/zenodo.24301904
 identifiers:
   - type: doi
@@ -62,3 +62,15 @@ references:
     start: L021701
     year: 2026
     doi: 10.1103/xsxb-f1rh
+  - type: article
+    title: "Multiply quantized vortex spectroscopy in a quantum fluid of light"
+    authors:
+      - {family-names: Guerrero, given-names: Killian}
+      - {family-names: Falque, given-names: Kévin}
+      - {family-names: Giacobino, given-names: Elisabeth}
+      - {family-names: Bramati, given-names: Alberto}
+      - {family-names: Jacquet, given-names: Maxime J.}
+    journal: "Physical Review Letters"
+    volume: 135
+    start: "243801"
+    year: 2025

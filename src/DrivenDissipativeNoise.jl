@@ -1,9 +1,9 @@
 """
     DrivenDissipativeNoise
 
-Driven-dissipative polariton fluids in 1+1D all-optically controlled geometries: mean
-field, LDA dispersion, stimulated (probe) and spontaneous (TWA) scattering at acoustic
-horizons, Bogoliubov spectra and quasinormal modes. Time integration uses
+Driven-dissipative polariton fluids in all-optically controlled geometries, in one and two
+dimensions: mean field, dispersion of the collective excitations, response to a probe,
+Bogoliubov spectra and quasinormal modes, quantum noise and truncated Wigner. Time integration uses
 GeneralizedGrossPitaevskii.jl (Strang splitting, CPU/GPU).
 
 Units: µm, ps, meV. Frequencies are in ps⁻¹, in the frame rotating at the pump frequency.
@@ -13,6 +13,7 @@ module DrivenDissipativeNoise
 using GeneralizedGrossPitaevskii, FFTW, LinearAlgebra, Statistics, Random
 
 include("params.jl")
+include("grid2d.jl")
 include("geometry.jl")
 include("model.jl")
 include("meanfield.jl")
@@ -31,6 +32,8 @@ include("noise_spectra.jl")
 include("gaussian_modes.jl")
 include("design.jl")
 include("phonons.jl")
+include("geometry2d.jl")
+include("polar.jl")
 
 export Polariton, Grid, kaxis, dk,
     GaussianDefect, EdgeAbsorber, SechBoost, StepPump, GaussianProbe, pump_amplitude, probe_profile,
@@ -60,5 +63,36 @@ export Polariton, Grid, kaxis, dk,
     aperture_mode, orthonormalize_modes, mode_state, SchurResolvent, pixel_state, transform_modes, principal_modes, optimise_modes, quadrature_covariance, symplectic_eigenvalues, log_negativity, pair_ratio, max_pair_ratio,
     lkb_gaas_polariton, waterfall, bump, design_flow, exact_pump, lowpass_pump, designed_setup, reservoir_steady_state, reservoir_newton, reservoir_jacobian,
     PhononBath, phonon_shape, phonon_occupation, phonon_rates, phonon_self_energy, PhononNoise, phonon_mode_state, phonon_covariance
+
+# 2D core (lower-polariton model)
+export AbstractGrid, Grid2D, Setup1D, Setup2D, lengths, spatial_size, spatial_ndims, spacings, cellvolume, coordinates,
+    wavevectors, k2grid, box_center, cartesian, polar, relax,
+    RadialEnvelope, GaussianEnvelope, TopHatEnvelope, VortexPump, pump_profile, lowpass, plane_wave,
+    AxisAbsorber, edge_absorbers, absorber_profile, GaussianDefect2D, potential_profile, overshoot_envelope, ArrayProbe,
+    PolarProjector, ring_values, azimuthal_modes, azimuthal_synthesis, azimuthal_mode
+
+# radial (axisymmetric, per-m) solver
+include("radial.jl")
+export RadialGrid, radial_weights, radial_laplacian, RadialAbsorber, RadialSetup, radial_setup,
+    radial_residual, radial_steady_state, radial_profiles, radial_local_dispersion, ergoradius,
+    RadialBogoliubov, radial_bogoliubov, RadialModes, radial_eigen, radial_eigs, radial_weight, classify_modes,
+    radial_response, radial_box_probe
+
+
+# 2D probe and TWA
+include("probe2d.jl")
+include("twa2d.jl")
+export AnnulusProfile, GaussianRingProfile, DiskProfile, ring_probe, Probe2DProtocol, probe_tones, ring_response,
+    radial_to_cartesian, reservoir_relax, ring_profiles,
+    Reduction, line_cut, ky0_mode, ring_modes, commutators
+
+
+# exciton–photon model and dynamic reservoir
+include("excitonphoton.jl")
+export ExcitonPhoton, ddgpe_sample, photon_frequency, hopfield, ep_linear_matrix, ep_eigenvalues, lp_loss, lp_kinetic,
+    lp_reduction, ep_pump_intensity, ep_homogeneous_states, ep_turning_points, ep_bogoliubov,
+    PhotonDrive, DynamicReservoir, ddgpe_reservoir, ExcitonPhotonSetup, ep_setup, ep_problem, ep_stepper, ep_fields,
+    ep_evolve, ep_relax, reservoir_stepper, dynamic_reservoir_relax, hopfield_grid, lp_field
+
 
 end

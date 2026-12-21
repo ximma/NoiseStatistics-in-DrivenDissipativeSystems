@@ -32,7 +32,7 @@ struct BogoliubovSpectrum{T}
 end
 
 """Dense spectral kinetic operator `kinetic(pol, −i∂ₓ)` (ħ(−i∂ₓ)²/2m by default) on the periodic grid (circulant)."""
-function kinetic_matrix(s::Setup{T}) where {T}
+function kinetic_matrix(s::Setup1D{T}) where {T}
     N = s.grid.N
     c = ifft(complex.(kinetic.(Ref(s.pol), s.grid.k)))
     [c[mod(i - j, N)+1] for i in 1:N, j in 1:N]
@@ -43,7 +43,7 @@ end
 
 The 2N × 2N matrix `[L gψ₀²; −gψ₀*² −L*]` acting on `(u, v)`.
 """
-function bogoliubov_matrix(s::Setup{T}, ψ0::AbstractVector) where {T}
+function bogoliubov_matrix(s::Setup1D{T}, ψ0::AbstractVector) where {T}
     N = s.grid.N
     g = s.pol.g
     shift = s.wigner_shift ? 1 / s.grid.dx : zero(T)
@@ -69,7 +69,7 @@ Full dense diagonalisation of the Bogoliubov operator (2N × 2N; about 1 min for
 N = 2048). It returns a [`BogoliubovSpectrum`](@ref). The spectrum is symmetric under
 (ω, u, v) ↦ (−ω*, v*, u*); usually only modes with Re ω ≥ 0 are needed.
 """
-function bogoliubov_spectrum(s::Setup{T}, ψ0::AbstractVector) where {T}
+function bogoliubov_spectrum(s::Setup1D{T}, ψ0::AbstractVector) where {T}
     N, dx = s.grid.N, s.grid.dx
     F = eigen(bogoliubov_matrix(s, ψ0))
     u = F.vectors[1:N, :]

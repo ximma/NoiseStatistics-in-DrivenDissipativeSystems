@@ -24,7 +24,7 @@ struct LinearResponse{T,H}
     ψ0::Vector{Complex{T}}
     hess::H
 end
-LinearResponse(s::Setup, ψ0::AbstractVector) = LinearResponse(s, Vector{ComplexF64}(ψ0), hessenberg(bogoliubov_matrix(s, ψ0)))
+LinearResponse(s::Setup1D, ψ0::AbstractVector) = LinearResponse(s, Vector{ComplexF64}(ψ0), hessenberg(bogoliubov_matrix(s, ψ0)))
 
 """
     respond(lr, F, ω)
@@ -41,14 +41,14 @@ function respond(lr::LinearResponse, F::AbstractVector, ω)
 end
 respond(lr::LinearResponse, p::GaussianProbe) = respond(lr, probe_profile(lr.s.grid, p), p.ω)
 
-_dx(s::Setup, f) = ifft(im .* s.grid.k .* fft(f))          # spectral derivative
+_dx(s::Setup1D, f) = ifft(im .* s.grid.k .* fft(f))          # spectral derivative
 
 """Bogoliubov norm density ρ = |u|² − |v|²."""
 norm_density(u, v) = abs2.(u) .- abs2.(v)
 
 """Bogoliubov norm current J(x) = (ħ/m) Im(u* ∂ₓu + v* ∂ₓv)  (spectral derivative). Parabolic dispersion
 only: for a non-parabolic `kinetic` the current is not local; use the mode-resolved fluxes (`norm_flux`)."""
-norm_current(s::Setup, u, v) = s.pol.ħ / s.pol.m .* imag.(conj.(u) .* _dx(s, u) .+ conj.(v) .* _dx(s, v))
+norm_current(s::Setup1D, u, v) = s.pol.ħ / s.pol.m .* imag.(conj.(u) .* _dx(s, u) .+ conj.(v) .* _dx(s, v))
 
 """
     dissipation(s, u, v, xa, xb)
@@ -56,7 +56,7 @@ norm_current(s::Setup, u, v) = s.pol.ħ / s.pol.m .* imag.(conj.(u) .* _dx(s, u)
 `D = 2∫_{xa}^{xb} κ(x) ρ(x) dx` (trapezoidal rule on the grid). The exact balance between
 two points with no source in between is `J(xb) − J(xa) = −D`.
 """
-function dissipation(s::Setup, u, v, xa, xb)
+function dissipation(s::Setup1D, u, v, xa, xb)
     r = findall(x -> xa <= x <= xb, s.grid.x)
     f = 2 .* s.κ[r] .* norm_density(u[r], v[r])
     s.grid.dx * (sum(f) - (f[1] + f[end]) / 2)

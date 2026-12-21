@@ -106,13 +106,22 @@ function wavevector_for_velocity(pol::Polariton, v)
 end
 
 """
+    AbstractGrid{T,D}
+
+Periodic grid in `D` spatial dimensions with element type `T`: [`Grid`](@ref) (1D) or
+[`Grid2D`](@ref). Accessors: [`lengths`](@ref), [`spatial_size`](@ref),
+[`cellvolume`](@ref), [`k2grid`](@ref).
+"""
+abstract type AbstractGrid{T<:AbstractFloat,D} end
+
+"""
     Grid(L, N)
 
 Periodic 1D grid of length `L` (µm) with `N` points: `x = 0, dx, …, L - dx`. `k` holds the
 wavevectors in FFT order (`fftfreq`), consistent with GeneralizedGrossPitaevskii.jl.
 `kaxis(grid)` gives them in increasing order, matching `fftshift(fft(·))`.
 """
-struct Grid{T<:AbstractFloat}
+struct Grid{T<:AbstractFloat} <: AbstractGrid{T,1}
     L::T
     N::Int
     dx::T

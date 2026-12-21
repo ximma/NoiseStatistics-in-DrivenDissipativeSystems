@@ -42,7 +42,7 @@ Evolve from the steady state with the extra source `src` over `[0, t_end]`. It r
 every `Δt`, where n̄ is the mean density. The probe point is MATLAB's `floor(x_d/dx)`
 (1-based).
 """
-function ringdown(s::Setup, ψss::AbstractVector, src; t_end, Δt=0.1, dt=0.01, x_probe=src.x_stop)
+function ringdown(s::Setup1D, ψss::AbstractVector, src; t_end, Δt=0.1, dt=0.01, x_probe=src.x_stop)
     nsaves = round(Int, t_end / Δt)
     ts, ψ = evolve(s, ψss, (0.0, nsaves * Δt); dt, nsaves, extra=src)
     i = floor(Int, x_probe / s.grid.dx)

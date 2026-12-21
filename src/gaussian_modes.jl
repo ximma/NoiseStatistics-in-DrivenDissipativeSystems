@@ -18,7 +18,7 @@
 Normalised profile e^{ikx} on the aperture [xa, xb] (zero outside), Σ|f|²dx = 1. `k` may
 be complex (the spatial damping of an outgoing channel).
 """
-function aperture_mode(s::Setup, xr, k)
+function aperture_mode(s::Setup1D, xr, k)
     x, dx = s.grid.x, s.grid.dx
     f = zeros(ComplexF64, length(x))
     idx = findfirst(>=(xr[1]), x):findlast(<=(xr[2]), x)

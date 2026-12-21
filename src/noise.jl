@@ -38,7 +38,7 @@ struct NoiseModel{T}
     nx::Vector{T}
     κabs::Vector{T}
 end
-function NoiseModel(s::Setup{T}; radiative_fraction=1.0, n_x=0.0) where {T}
+function NoiseModel(s::Setup1D{T}; radiative_fraction=1.0, n_x=0.0) where {T}
     N = s.grid.N
     κi = s.pol.γ / 2
     NoiseModel{T}(fill(T(radiative_fraction * κi), N), fill(T((1 - radiative_fraction) * κi), N),
@@ -49,7 +49,7 @@ end
 diffusion(nm::NoiseModel) = nm.κr .+ nm.κnr .* (1 .+ 2 .* nm.nx) .+ nm.κabs
 
 """Diagonal of the Nambu noise matrix D (length 2N): `(d, d)/dx`."""
-noise_diagonal(s::Setup, nm::NoiseModel=NoiseModel(s)) = (d = diffusion(nm) ./ s.grid.dx; vcat(d, d))
+noise_diagonal(s::Setup1D, nm::NoiseModel=NoiseModel(s)) = (d = diffusion(nm) ./ s.grid.dx; vcat(d, d))
 
 """
     spectral_covariance(s, ψ0, ω; noise=NoiseModel(s), M=bogoliubov_matrix(s, ψ0))
@@ -60,7 +60,7 @@ Symmetrically ordered spectral covariance `S(ω) = G(ω) D G(ω)†` (2N × 2N) 
 of δψ† at +ω, i.e. of δψ at −ω; the off-diagonal block holds the ±ω pair correlations.
 One LU factorisation: O((2N)³).
 """
-function spectral_covariance(s::Setup, ψ0::AbstractVector, ω; noise::NoiseModel=NoiseModel(s),
+function spectral_covariance(s::Setup1D, ψ0::AbstractVector, ω; noise::NoiseModel=NoiseModel(s),
     M::AbstractMatrix=bogoliubov_matrix(s, ψ0))
     sd = sqrt.(noise_diagonal(s, noise))
     X = lu(ω * I - M) \ Matrix(Diagonal(complex.(sd)))
@@ -75,7 +75,7 @@ Lyapunov equation `A C + C A† + D = 0` with A = −iM (Bartels–Stewart, Schu
 does not use the ill-conditioned eigenvector basis). Requires a stable operator (all
 Im λ < 0).
 """
-function stationary_covariance(s::Setup, ψ0::AbstractVector; noise::NoiseModel=NoiseModel(s),
+function stationary_covariance(s::Setup1D, ψ0::AbstractVector; noise::NoiseModel=NoiseModel(s),
     M::AbstractMatrix=bogoliubov_matrix(s, ψ0))
     C = lyap(-im .* Matrix(M), Matrix(Diagonal(complex.(noise_diagonal(s, noise)))))
     (C .+ C') ./ 2                                   # Hermitian up to round-off
@@ -93,7 +93,7 @@ struct Fluctuations{V,T}
     N::T
     M::T
 end
-function Fluctuations(s::Setup, ψ0::AbstractVector, C::AbstractMatrix)
+function Fluctuations(s::Setup1D, ψ0::AbstractVector, C::AbstractMatrix)
     n, dx = s.grid.N, s.grid.dx
     Fluctuations(Vector{ComplexF64}(ψ0), Matrix(transpose(C[1:n, 1:n])) - I / (2dx), C[1:n, n+1:2n])
 end

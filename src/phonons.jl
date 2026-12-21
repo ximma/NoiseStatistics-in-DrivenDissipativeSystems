@@ -52,7 +52,7 @@ phonon_shape(b::PhononBath, ω) = (x = abs(ω) / b.ωm; x * exp((1 - x^2) / 2))
 phonon_occupation(b::PhononBath, ω) = b.T <= 0 ? 0.0 : 1 / expm1(b.ħ * abs(ω) / (KB_MEV * b.T))
 
 """Local phonon scattering rates R(x, ω) [ps⁻¹] of the fluid ψ₀ (length N)."""
-phonon_rates(b::PhononBath, s::Setup, ψ0::AbstractVector, ω) =
+phonon_rates(b::PhononBath, s::Setup1D, ψ0::AbstractVector, ω) =
     (b.strength * b.ratio * phonon_shape(b, ω) * s.pol.g) .* abs2.(ψ0)
 
 _phase2(ψ0) = [abs(z) > 0 ? (z / abs(z))^2 : one(ComplexF64) for z in ψ0]
@@ -63,7 +63,7 @@ _phase2(ψ0) = [abs(z) > 0 ? (z / abs(z))^2 : one(ComplexF64) for z in ψ0]
 Damping (2N × 2N, local 2 × 2 blocks) added to the Bogoliubov matrix by the phonon bath at
 frequency ω: the poles of G(ω) = (ω − M − Σ(ω))⁻¹. Independent of the temperature.
 """
-function phonon_self_energy(b::PhononBath, s::Setup, ψ0::AbstractVector, ω)
+function phonon_self_energy(b::PhononBath, s::Setup1D, ψ0::AbstractVector, ω)
     N = s.grid.N
     R = phonon_rates(b, s, ψ0, ω); e2 = _phase2(ψ0); sg = sign(real(ω))
     Σ = zeros(ComplexF64, 2N, 2N)
@@ -84,17 +84,25 @@ function _apply_phonon_noise(R, e2, nT, dx, X)
 end
 
 """
-    PhononNoise(on, b; M=bogoliubov_matrix(on.s, on.ψ0))
+    PhononNoise(on, b; reservoir=nothing, M=bogoliubov_matrix(on.s, on.ψ0))
 
-Output-noise solver with the phonon bath `b` on top of the loss ports of `on`. Each
-frequency costs one dense LU of (ω − M − Σ(ω))† (the damping depends on ω).
+Output-noise solver with the phonon bath `b` on top of the loss ports of `on`. Each frequency costs one dense LU of
+(ω − M − Σ(ω))† (the damping depends on ω). `reservoir` adds one more local bath with a frequency-dependent response and
+its own noise, through methods of `_check_reservoir`, `_reservoir_response!` and `_reservoir_noise!`; by default there is none.
 """
-struct PhononNoise{O}
+struct PhononNoise{O,R}
     on::O
     bath::PhononBath
     Madj::Matrix{ComplexF64}
+    reservoir::R
 end
-PhononNoise(on::OutputNoise, b::PhononBath; M=bogoliubov_matrix(on.s, on.ψ0)) = PhononNoise(on, b, Matrix{ComplexF64}(M'))
+function PhononNoise(on::OutputNoise, b::PhononBath; reservoir=nothing, M=bogoliubov_matrix(on.s, on.ψ0))
+    _check_reservoir(reservoir, on)
+    PhononNoise(on, b, Matrix{ComplexF64}(M'), reservoir)
+end
+_check_reservoir(::Nothing, on) = nothing
+_reservoir_response!(A, ::Nothing, ψ0, z) = A                      # A = (z − M − Σ)†
+_reservoir_noise!(base, ::Nothing, ψ0, z, X, dx) = base
 
 # projected normally ordered output spectra P†𝒩(z)P for each temperature in Ts
 function _projected_spectrum_phonon(pn::PhononNoise, P, z, Ts)
@@ -103,9 +111,11 @@ function _projected_spectrum_phonon(pn::PhononNoise, P, z, Ts)
     for i in 1:2N
         A[i, i] += conj(z)
     end
+    _reservoir_response!(A, pn.reservoir, on.ψ0, z)
     KP = on.K .* P
     X = lu!(A) \ KP                                            # (z − M − Σ)^{-†} K P
     base = X' * (on.D .* X) .+ im .* (KP' * X .- X' * KP) ./ (2dx)
+    _reservoir_noise!(base, pn.reservoir, on.ψ0, z, X, dx)
     R = phonon_rates(b, s, on.ψ0, z); e2 = _phase2(on.ψ0)
     map(Ts) do T
         nT = phonon_occupation(PhononBath(T, b.strength, b.ωm, b.ratio, b.ħ), z)
@@ -150,7 +160,7 @@ bath `b` (the Lyapunov equation does not apply: Σ and D_ph depend on ω). The d
 covers the real parts of the Bogoliubov spectrum padded by `pad`·κ, with step κ/8 (κ = γ/2).
 Pass the result to [`Fluctuations`](@ref) for normally ordered moments and g₂.
 """
-function phonon_covariance(s::Setup, ψ0::AbstractVector, b::PhononBath; noise::NoiseModel=NoiseModel(s),
+function phonon_covariance(s::Setup1D, ψ0::AbstractVector, b::PhononBath; noise::NoiseModel=NoiseModel(s),
     M=bogoliubov_matrix(s, ψ0), ωs=nothing, pad=30.0, dωfrac=1 / 8)
     N, dx = s.grid.N, s.grid.dx
     κ0 = s.pol.γ / 2

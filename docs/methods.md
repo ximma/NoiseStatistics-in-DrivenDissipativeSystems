@@ -1,11 +1,12 @@
 # Methods
 
-The package DrivenDissipativeNoise computes the mean field, the linear response and the quantum noise of one-dimensional driven-dissipative bosonic fields, with exciton–polariton fluids in all-optically controlled geometries as the main application.
+The package DrivenDissipativeNoise computes the mean field, the linear response and the quantum noise of driven-dissipative bosonic fields in one and two dimensions, with exciton–polariton fluids in all-optically controlled geometries as the main application.
 In this document we state the equations the package solves and name the functions that implement each step.
 Two kinds of computation are used throughout.
 Time integration of the stochastic Gross–Pitaevskii equation (GPE) contains every nonlinear effect and is expensive.
 Linear theory on the same grid uses the same discretised operators, is exact for small fluctuations, and is solved by dense linear algebra without time stepping.
 Each is used to check the other.
+Sections 1 to 7 treat the one-dimensional case, and Sec. 8 states what changes and what is added in two dimensions.
 
 Lengths are in µm, times in ps and energies in meV.
 Frequencies, including detunings, potentials and loss rates, are energies divided by $\hbar$ and are given in ps⁻¹, with $\hbar = 0.6582$ meV ps.
@@ -93,7 +94,7 @@ When the reservoir follows the density, $V_{\rm res} = \beta g|\psi|^2$, the sel
 ## 2. Mean field and the local description
 
 The stationary state is obtained by noise-free evolution from the empty cavity, or from a designed field, for a long time (`steady_state(s; T, dt)`).
-Convergence is checked by `stationarity`, the relative change of $\psi$ over a further evolution; the fixed point of the split-step scheme moves by $O(dt^2)$, so the check uses the same $dt$.
+Convergence is checked by `stationarity`, the relative change of $\psi$ over a further evolution; the fixed point of the split-step scheme moves by $O(dt^2)$ in a uniform fluid and by $O(dt)$ in a structured flow, so the check uses the same $dt$.
 The function `profiles(s, ψ0)` returns the density $n = |\psi_0|^2$, the local wavevector $\partial_x\theta$ (`wavevector`, from a centred phase difference), the velocity $v = e'(\partial_x\theta)$ (`velocity`), the effective detuning $\delta = \delta_0 - e(\partial_x\theta) + gs/dx - V_{\rm res}$, the speed $\sqrt{\hbar g n/m}$ (`sound_speed_gn`), the Bogoliubov speed $c_B = \sqrt{e''(\partial_x\theta)(2gn - \delta)}$ (`bogoliubov_speed`), and the Mach number $v/c_B$.
 The function `horizon(s, ψ0; near)` locates the point where the flow turns from subsonic to supersonic.
 We use this position only to place windows and apertures; the scattering of the fluctuations is a property of the whole stationary flow.
@@ -409,7 +410,92 @@ Its free decay after the packet has passed is then analysed.
 The function `matrix_pencil(y, Δt)` fits $y_n \approx \sum_ja_je^{-i\omega_jn\Delta t}$ with complex frequencies $\omega_j$ and no initial guess, the model order being set by the number of significant singular values of the Hankel matrix of the signal.
 Damped modes have $\mathrm{Im}\,\omega_j < 0$.
 
-## 8. References
+## 8. Two dimensions
+
+### 8.1 Model and grid
+
+On a two-dimensional grid (`Grid2D(L, N)` for a square box, `Grid2D((Lx, Ly), (Nx, Ny))` otherwise) the field obeys the GPE of Sec. 1.1 with $k^2 = k_x^2 + k_y^2$ and with $dx$ replaced by the area of a cell, $dV = dx\,dy$, in the Wigner-ordering term and in the noise.
+The field is then in µm⁻¹, $|\psi|^2$ is an areal density, $g$ is in µm² ps⁻¹ and pump amplitudes are in ps⁻¹ µm⁻¹.
+The functions `make_setup`, `remake`, `evolve`, `Stepper` and `effective_dt` are the same as in one dimension, and `relax` integrates until the field is stationary.
+The pump is an array or a `VortexPump(; F0, C, r_p, envelope, p, kc)`,
+
+$$
+F(r,\theta) = F_0\tanh^{|C|}(r/r_p)\,E(r)\,e^{ipr}\,e^{iC\theta},
+$$
+
+with a winding number $C$, a core radius $r_p$, an envelope $E(r)$ (`GaussianEnvelope`, `TopHatEnvelope` or any function of $r$), a radial wavevector $p$ and an optional cut-off $k_c$ in the Fourier plane.
+Potentials are sums of `GaussianDefect2D`, and outgoing waves are absorbed along the edges (`edge_absorbers`) or beyond a radius (`RadialAbsorber`).
+When the exciton reservoir follows the density, $V_{\rm res} = \beta gn$, `reservoir_relax` alternates relaxation and updates of $V_{\rm res}$ until both are stationary.
+The potential is held fixed while the fluid is probed, because the reservoir is slower than the excitations.
+
+### 8.2 Axisymmetric flows
+
+When the pump, the losses and the potential are axisymmetric, apart from the winding $e^{iC\theta}$ of the pump, the stationary field is $\psi_0(r)e^{iC\theta}$ and
+
+$$
+0 = \big[-D\Delta_C - \delta_0 + V(r) + (1+\beta)g|\psi_0|^2 - i\kappa(r)\big]\psi_0 + F(r), \qquad \Delta_\ell = \partial_r^2 + \frac1r\partial_r - \frac{\ell^2}{r^2},
+$$
+
+with $D = \hbar/2m$.
+The Wigner-ordering term is absent here; the two-dimensional setup compared with this equation is built with `wigner_shift=false`.
+A fluctuation of angular momentum $m$ relative to the fluid,
+
+$$
+\delta\psi = u(r)\,e^{i(C+m)\theta}e^{-i\omega t} + v^*(r)\,e^{i(C-m)\theta}e^{+i\omega^* t},
+$$
+
+obeys an equation of its own,
+
+$$
+\omega u = A_{C+m}u + g\psi_0^2v, \qquad \omega v = -A^*_{C-m}v - g\psi_0^{*2}u, \qquad A_\ell = -D\Delta_\ell - \delta_0 + V + (2+\beta)g|\psi_0|^2 - i\kappa .
+$$
+
+The grid is cell-centred, $r_j = (j-\tfrac12)\delta r$, and the difference stencil is symmetric for the weight $r_j\delta r$, so that the norm $\int(|u|^2 - |v|^2)\,2\pi r\,dr$ is treated exactly; the scheme is second order in $\delta r$.
+The function `radial_steady_state` solves the first equation by Newton's method, starting on the upper branch.
+For each $m$, `radial_bogoliubov` builds the operator, `radial_eigen` diagonalises it, `radial_eigs` returns the modes closest to a given frequency, and `radial_response` gives the response to a probe $f(r)e^{i(C+m)\theta}e^{-i\omega t}$ by one linear solve.
+The local dispersion relation of the fluid at a radius $r$ is `radial_local_dispersion`, and `ergoradius` finds the radius inside which it has solutions of positive norm and negative frequency.
+
+A wave of positive norm and negative frequency in the frame of the pump lowers the energy of the fluid.
+In a vortex of large winding number such waves are held in the core, where the fluid turns fast, and turn against it relative to the flow ($m < 0$ for $C > 0$) [8].
+
+### 8.3 Probes and angular momenta
+
+The function `probe_tones(s, ψ0, probes; protocol)` starts from the stationary state, switches on each probe smoothly, waits for the transient to decay and demodulates the change of the field during the run, without storing it.
+The probes are arrays (`ArrayProbe`) or rings with a winding number (`ring_probe`), and all of them run as one batch, each at its own frequency.
+The demodulated components at $+\omega$, $-\omega$ and zero frequency are separated exactly by inverting their overlaps over the finite measurement time (`Probe2DProtocol`).
+A `PolarProjector` interpolates the fields on circles, and `ring_response` returns the radial functions $u(r)$ and $v(r)$ of an angular momentum $m$, which are those of `radial_response`.
+
+The stationary state of the split-step scheme differs from that of the equation at order $dt^2$ in a uniform fluid and at order $dt$ in a structured flow, because the interaction during a time step is evaluated with the density at its start.
+At $dt = 0.04$ ps the example `vortex_probe.jl` agrees with the radial equations within $3\times10^{-4}$ for the density and $4\times10^{-3}$ for the response.
+
+### 8.4 Truncated Wigner in two dimensions
+
+The noise and the initial state are those of Sec. 6 with $dx$ replaced by $dV$, for vacuum inputs only.
+The full matrix of moments of a two-dimensional field is too large to accumulate, so each batch is first reduced to a vector of observables $a = R\psi$, whose commutators are $[a_i, a_j^\dagger] = (RR^\dagger)_{ij}/dV$ (`Reduction`, `commutators`): the field along a line (`line_cut`), its component uniform along $y$ (`ky0_mode`), or its angular momenta on circles (`ring_modes`).
+The accumulator is then `TWAAccumulator(s, reduction, window_pairs)`, and the corrections of Sec. 6.2 apply with these commutators.
+The compensation of Sec. 6.3 becomes $V - g/dV$.
+
+### 8.5 Excitons and photons
+
+The lower-polariton equation follows from two coupled fields, the exciton $\psi_X$ and the photon $\psi_C$,
+
+$$
+\begin{aligned}
+i\partial_t\psi_X &= \big[\omega_X - \omega_p + V_X + g_0(|\psi_X|^2 + n_r) - \tfrac i2\gamma_X'\big]\psi_X + \Omega\psi_C, \\
+i\partial_t\psi_C &= \big[\omega_C(-i\nabla) - \omega_p + U_C - \tfrac i2(\gamma_C' + v_\gamma)\big]\psi_C + \Omega\psi_X + F, \\
+\partial_tn_r &= \gamma_{\rm in}(|\psi_X|^2 + |\psi_C|^2) - \gamma_rn_r ,
+\end{aligned}
+$$
+
+where $2\hbar\Omega$ is the Rabi splitting, $n_r$ the density of the reservoir, $\gamma_{X,C}' = \gamma_{X,C} + \gamma_{\rm in}$ when the reservoir is fed, and $v_\gamma(r)$ the absorbing layer.
+This is the model of the ddGPE code (https://github.com/Quantum-Optics-LKB/ddGPE), implemented here independently; `ddgpe_sample()` returns the parameters of that code.
+The linear coupling is exponentiated exactly in Fourier space, and the reservoir is advanced by half a step before and after each step of the fields.
+The function `ep_setup` builds a setup, `ep_relax` and `ep_evolve` integrate it, and `ep_homogeneous_states`, `ep_turning_points` and `ep_bogoliubov` describe a uniform fluid.
+`lp_reduction` gives the parameters of the equivalent lower-polariton equation at small wavevector and low density.
+The model has no noise.
+In the lower-polariton model, `dynamic_reservoir_relax` replaces the frozen potential of Sec. 8.1 by a reservoir that evolves in time.
+
+## 9. References
 
 1. M. Burkhard, M. Kroj, K. Falque, A. Bramati, I. Carusotto, M. J. Jacquet, C. R. Phys. 25, 341 (2026), arXiv:2511.12339
 2. M. Gil de Olivera, M. Joly, A. Z. Khoury, A. Bramati, M. J. Jacquet, Phys. Rev. A 114, L021701 (2026), arXiv:2512.17807
@@ -418,3 +504,4 @@ Damped modes have $\mathrm{Im}\,\omega_j < 0$.
 5. I. Carusotto and C. Ciuti, Rev. Mod. Phys. 85, 299 (2013)
 6. I. Frérot et al., Phys. Rev. X 13, 041058 (2023)
 7. A. Sinatra, C. Lobo, and Y. Castin, J. Phys. B 35, 3599 (2002)
+8. K. Guerrero, K. Falque, E. Giacobino, A. Bramati, M. J. Jacquet, Phys. Rev. Lett. 135, 243801 (2025)

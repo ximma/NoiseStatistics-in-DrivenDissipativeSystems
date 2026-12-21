@@ -78,7 +78,7 @@ function burkhard2026(; defect=:attractive, support::Bool=true, gauge::Symbol=:s
 end
 
 """Probe of arXiv:2511.12339 (x_pr = 300 µm, σ = 5 µm, |F_pr| = F_up/1000) at `(k, ω)`."""
-burkhard2026_probe(s::Setup, k, ω; x0=300.0, σ=5.0) =
+burkhard2026_probe(s::Setup1D, k, ω; x0=300.0, σ=5.0) =
     GaussianProbe(; x0, σ, k, ω, F=s.pump.F_up / 1000)
 
 """
