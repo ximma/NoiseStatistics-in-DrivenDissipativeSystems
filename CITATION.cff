@@ -11,6 +11,9 @@ identifiers:
     value: 10.5281/zenodo.24301904
     description: "All versions (concept DOI); resolves to the latest release"
   - type: doi
+    value: 10.5281/zenodo.25485148
+    description: "Version 0.2.0"
+  - type: doi
     value: 10.5281/zenodo.24301905
     description: "Version 0.1.0"
 repository-code: "https://github.com/ximma/NoiseStatistics-in-DrivenDissipativeSystems"

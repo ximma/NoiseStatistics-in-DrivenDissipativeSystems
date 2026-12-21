@@ -128,7 +128,8 @@ Julia 1.11 or later (GeneralizedGrossPitaevskii.jl v0.2.1 is installed from its 
 ## Citing
 
 If you use this package, please cite the archived version you used (all versions:
-[10.5281/zenodo.24301904](https://doi.org/10.5281/zenodo.24301904); version 0.1.0:
+[10.5281/zenodo.24301904](https://doi.org/10.5281/zenodo.24301904); version 0.2.0:
+[10.5281/zenodo.25485148](https://doi.org/10.5281/zenodo.25485148); version 0.1.0:
 [10.5281/zenodo.24301905](https://doi.org/10.5281/zenodo.24301905); see [CITATION.cff](CITATION.cff)), and the papers
 of the methods you use.
 
