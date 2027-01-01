@@ -61,7 +61,14 @@ their own.
   (`ExcitonPhoton`, `ep_relax`), in one or two dimensions and without noise. This is the model of the
   [ddGPE](https://github.com/Quantum-Optics-LKB/ddGPE) code.
 
-The linear noise theory (loss ports, lattice phonons, detected modes, entanglement) is available in one dimension only in this version.
+- **Conjugate beams of a probed fluid.** A fluid at rest seeded by a probe at the wavevector k emits a conjugate beam at −k.
+  Noise of the two beams, correlation of their intensities and covariance matrix of their fields, with the vacuum of the
+  mirrors, a reservoir of dark excitons that responds to the fluid and fluctuates, the lattice phonons and the noise of the
+  lasers: for a uniform fluid (`ProbedFluid`, `beam_noise`), a round spot behind pinholes (`ProbedSpot`, `spot_noise`) and
+  a spot in the plane with a probe of any strength (`ProbedPlane`, `planar_noise`, `planar_quadratures`); entanglement of
+  the two beams (`beam_negativity`) [8].
+
+For the other flows, the linear noise theory (loss ports, lattice phonons, detected modes, entanglement) is available in one dimension only in this version.
 
 The equations, conventions and functions are described in [docs/methods.md](docs/methods.md).
 
@@ -76,6 +83,7 @@ The equations, conventions and functions are described in [docs/methods.md](docs
 | Exact linear response against probe simulations of the full equation | agreement to 3×10⁻⁴; Bogoliubov norm balance closes to 0.2 % |
 | Two-dimensional vortex of charge 4 and its response to an off-centre probe, against the radial equations | density within 3×10⁻⁴ of its maximum; response within 4×10⁻³ for 23 angular momenta at two frequencies ([examples/vortex_probe.jl](examples/vortex_probe.jl)) |
 | Two-dimensional truncated Wigner of a uniform fluid against the linear theory | occupations of the modes uniform along y agree within the statistical error, about 0.01 per mode ([test/test_twa2d.jl](test/test_twa2d.jl)) |
+| Linear theory of the conjugate beams of a probed fluid against truncated Wigner in two dimensions, ten configurations, lattice phonons left out [8] | without probe, lowest noise of the joint quadratures within 6 % in 17 of 18 comparisons and 12 % in the last; logarithmic negativity on average 7 % below the linear theory ([reproduce/jacquet2027](reproduce/jacquet2027)) |
 | Time step of the Strang splitting | dt = 0.01 ps changes probe readouts by ≤ 10⁻³ relative to dt = 0.005 ps |
 | Single precision | not suitable for probe runs; usable for truncated Wigner after a comparison with double precision |
 | Truncated Wigner and linear theory on the same flow | the Wigner noise adds g/dx to the interaction energy on average; the comparison runs the simulation with V lowered by g/dx ([docs/methods.md](docs/methods.md), §6.3) |
@@ -114,6 +122,12 @@ julia -t 4 --project=examples examples/uniform_fluid.jl
 ![Inverse design](docs/figures/inverse_design.png)
 ![Momentum correlations](docs/figures/momentum_correlations.png)
 
+## Scripts of articles
+
+- [reproduce/jacquet2027](reproduce/jacquet2027): classical and quantum correlations of the two beams that a probed fluid
+  at rest emits at opposite wavevectors, against the measurements of Ref. [9]. Scripts of every calculation and figure of
+  Ref. [8], with the order of the runs.
+
 ## Installation
 
 ```julia
@@ -123,7 +137,7 @@ Pkg.add(url="https://github.com/ximma/NoiseStatistics-in-DrivenDissipativeSystem
 
 and then `using DrivenDissipativeNoise`.
 
-Julia 1.11 or later (GeneralizedGrossPitaevskii.jl v0.2.1 is installed from its repository through `[sources]`). Tests: `julia --project -e 'using Pkg; Pkg.test()'` (about three minutes).
+Julia 1.11 or later (GeneralizedGrossPitaevskii.jl v0.2.1 is installed from its repository through `[sources]`). Tests: `julia --project -e 'using Pkg; Pkg.test()'` (about four minutes).
 
 ## Citing
 
@@ -155,6 +169,8 @@ of the methods you use.
 5. K. Falque, A. Delhom, Q. Glorieux, E. Giacobino, A. Bramati, and M. J. Jacquet, Phys. Rev. Lett. 135, 023401 (2025).
 6. K. Guerrero, K. Falque, E. Giacobino, A. Bramati, and M. J. Jacquet, Phys. Rev. Lett. 135, 243801 (2025).
 7. I. Frérot, A. Vashisht, M. Morassi, A. Lemaître, S. Ravets, J. Bloch, A. Minguzzi, and M. Richard, Phys. Rev. X 13, 041058 (2023).
+8. M. J. Jacquet, Classical and quantum correlations of twin beams from a quantum fluid of light (2027).
+9. K. Falque, PhD thesis, Sorbonne Université (2025), HAL tel-05238306.
 
 ## Licence
 

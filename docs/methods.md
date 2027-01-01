@@ -7,6 +7,7 @@ Time integration of the stochastic Gross–Pitaevskii equation (GPE) contains ev
 Linear theory on the same grid uses the same discretised operators, is exact for small fluctuations, and is solved by dense linear algebra without time stepping.
 Each is used to check the other.
 Sections 1 to 7 treat the one-dimensional case, and Sec. 8 states what changes and what is added in two dimensions.
+Section 9 treats a fluid at rest seeded by a probe, and the two beams that it emits.
 
 Lengths are in µm, times in ps and energies in meV.
 Frequencies, including detunings, potentials and loss rates, are energies divided by $\hbar$ and are given in ps⁻¹, with $\hbar = 0.6582$ meV ps.
@@ -495,7 +496,53 @@ The function `ep_setup` builds a setup, `ep_relax` and `ep_evolve` integrate it,
 The model has no noise.
 In the lower-polariton model, `dynamic_reservoir_relax` replaces the frozen potential of Sec. 8.1 by a reservoir that evolves in time.
 
-## 9. References
+## 9. Conjugate beams of a probed fluid
+
+A fluid at rest seeded by a probe at the wavevector $k$ and the frequency $\omega$ emits a conjugate beam at $(-k, -\omega)$ by four-wave mixing.
+This section states how the package computes the noise of the two beams, the correlation of their intensities and the covariance matrix of their fields [9, 10].
+
+### 9.1 Stationary state and fluctuations
+
+The lower-polariton field is coupled to a reservoir of dark excitons of density $n_r$,
+
+$$
+i\partial_t\psi = \big[-D\nabla^2 - \delta + V + g|\psi|^2 + g_rn_r - \tfrac i2\gamma\big]\psi + iF_0 + iF_{\rm pr}\,e^{i(kx-\omega t)}, \qquad
+\partial_tn_r = \gamma_{\rm in}|\psi|^2 - \gamma_rn_r ,
+$$
+
+with $D = \hbar/2m$, the pump $F_0$ and the probe $F_{\rm pr}$.
+The loss rate $\gamma$ includes the conversion of polaritons into excitons of the reservoir, at the rate $\gamma_{\rm in}$.
+In a stationary state the reservoir shifts the energy by $\beta g|\psi|^2$, with $\beta = g_r\gamma_{\rm in}/g\gamma_r$.
+Time enters through the phase of the probe only, and the fields are expanded in its harmonics, $\psi = \sum_{|h|\le H} a_h(\mathbf r)\,e^{ih(kx-\omega t)}$ and likewise for $n_r$.
+The probed fluid is then a stationary state of the envelopes $a_h$, for a probe of any strength.
+The fluctuations $z = (\delta a_h, \delta a_h^*, \delta n_{r,h})$ around it obey $\partial_tz = \mathcal M z + \Xi$, with a matrix $\mathcal M$ that does not depend on time.
+This matrix contains every coupling between the two beams and the slow fluctuations of the fluid and of the reservoir.
+
+Three geometries are implemented.
+`ProbedFluid` and `ProbedState` describe a uniform fluid, for which the envelopes are numbers; `bogoliubov_frequency` gives the frequency of its collective excitation at $k$.
+`ProbedSpot` describes a round spot on the radial grid of Sec. 8.2, at the lowest orders in the probe, with the two beams selected by an iris and two pinholes in the Fourier plane (`PinholePair`).
+`ProbedPlane` describes a spot in the plane with a probe of any strength: `solve_plane` finds the envelopes by Newton's method with finite differences of order 4, and the same matrix gives the Newton steps and the noise.
+
+### 9.2 Sources of noise
+
+The sources $\Xi$ are independent.
+Each loss port brings its vacuum, or the occupation $n_x$ at the non-radiative port (Sec. 4.1).
+The conversion into the reservoir is a loss port whose vacuum drives $\psi$ and $n_r$ together, and the decay of the reservoir has shot noise.
+The lattice phonons act with the rate of Sec. 4.2 at the frequency of each harmonic, and the reservoir and the lattice respond to each harmonic of the density.
+The classical noise of the pump and probe lasers is given as one-sided spectral densities (`LaserNoise`, `from_dB`).
+
+### 9.3 Detected quantities
+
+`beam_noise`, `spot_noise` and `planar_noise` return the fluxes $I$ of the two beams and the symmetrised spectral matrix $S$ of their photocurrents at the analysis frequency, in units such that the shot noise is $S = I$.
+`beam_statistics` and `spot_statistics` give the excess noises, the normalised covariance and the correlation $C$ for a given detection efficiency.
+`planar_quadratures` returns the covariance matrix $\sigma$ of the quadratures $(X_1, P_1, X_2, P_2)$ of the two beams, with $\sigma = 1$ for the vacuum, as measured by balanced homodyne detection with local oscillators at the frequencies of the beams and in a chosen spatial profile.
+`lossy` applies a detection efficiency and an electronic noise to $\sigma$.
+`beam_squeezing` gives the lowest noise of a combination of the quadratures of the two beams, `symplectic_min` the smallest symplectic eigenvalue of $\sigma$ or of its partial transpose, and `beam_negativity` the logarithmic negativity in bits.
+The two beams are entangled if and only if the smallest symplectic eigenvalue of the partial transpose is below 1.
+
+The scripts of Ref. [10] are in `reproduce/jacquet2027`, with the comparison of this theory with truncated Wigner trajectories in two dimensions (Sec. 8.4).
+
+## 10. References
 
 1. M. Burkhard, M. Kroj, K. Falque, A. Bramati, I. Carusotto, M. J. Jacquet, C. R. Phys. 25, 341 (2026), arXiv:2511.12339
 2. M. Gil de Olivera, M. Joly, A. Z. Khoury, A. Bramati, M. J. Jacquet, Phys. Rev. A 114, L021701 (2026), arXiv:2512.17807
@@ -505,3 +552,5 @@ In the lower-polariton model, `dynamic_reservoir_relax` replaces the frozen pote
 6. I. Frérot et al., Phys. Rev. X 13, 041058 (2023)
 7. A. Sinatra, C. Lobo, and Y. Castin, J. Phys. B 35, 3599 (2002)
 8. K. Guerrero, K. Falque, E. Giacobino, A. Bramati, M. J. Jacquet, Phys. Rev. Lett. 135, 243801 (2025)
+9. K. Falque, PhD thesis, Sorbonne Université (2025), HAL tel-05238306
+10. M. J. Jacquet, Classical and quantum correlations of twin beams from a quantum fluid of light (2027)

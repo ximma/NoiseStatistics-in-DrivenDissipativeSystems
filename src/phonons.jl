@@ -179,3 +179,14 @@ function phonon_covariance(s::Setup1D, ψ0::AbstractVector, b::PhononBath; noise
     end
     (C + C') / 2
 end
+
+# Phonon factors, finite at ω = 0: shape(ω) sgn(ω), and shape(ω)(n_T(|ω|) + ½) (→ e^{1/2} k_BT/ħω_m)
+_signed_shape(b::PhononBath, ω) = (x = ω / b.ωm; x * exp((1 - x^2) / 2))
+function _noise_shape(b::PhononBath, ω)
+    x = abs(ω) / b.ωm
+    b.T <= 0 && return x * exp((1 - x^2) / 2) / 2
+    τ = KB_MEV * b.T / (b.ħ * b.ωm)
+    y = x / τ
+    (y < 1e-6 ? τ : x / expm1(y) + x / 2) * exp((1 - x^2) / 2)
+end
+_at_temperature(b::PhononBath, T) = PhononBath(T, b.strength, b.ωm, b.ratio, b.ħ)

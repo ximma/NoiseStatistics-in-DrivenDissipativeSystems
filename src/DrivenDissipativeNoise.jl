@@ -87,6 +87,13 @@ export AnnulusProfile, GaussianRingProfile, DiskProfile, ring_probe, Probe2DProt
     Reduction, line_cut, ky0_mode, ring_modes, commutators
 
 
+# fluid seeded by a probe (uniform, axisymmetric spot, plane): noise and correlations of the conjugate beams at ±k
+include("probed_uniform.jl")
+include("probed_radial.jl")
+include("probed_planar.jl")
+export ProbedFluid, ProbedState, LaserNoise, from_dB, beam_noise, beam_transfer, beam_statistics, bogoliubov_frequency, probed_commutator_error,
+    ProbedSpot, PinholePair, spot_noise, spot_statistics, ProbedPlane, PlanarPinhole, solve_plane, planar_noise, planar_flux, planar_quadratures, lossy, symplectic_min, beam_negativity, beam_squeezing
+
 # exciton–photon model and dynamic reservoir
 include("excitonphoton.jl")
 export ExcitonPhoton, ddgpe_sample, photon_frequency, hopfield, ep_linear_matrix, ep_eigenvalues, lp_loss, lp_kinetic,

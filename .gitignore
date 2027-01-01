@@ -3,3 +3,4 @@ Manifest.toml
 *.jld2
 examples/output/
 results/
+reproduce/*/output/

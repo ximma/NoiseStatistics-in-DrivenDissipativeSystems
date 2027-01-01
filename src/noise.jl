@@ -149,3 +149,10 @@ function bogoliubov_g2m1(fl::Fluctuations; Fa=I, Fb=I)
     na, nb = abs2.(αa) .+ naa, abs2.(αb) .+ nbb
     G ./ (na * transpose(nb)), na, nb
 end
+
+# Classical noise of the lasers: spectral densities
+"""`from_dB(x)`: 10^(x/10), e.g. `LaserNoise(; pump_intensity=from_dB(-150))` for −150 dB/Hz."""
+from_dB(x) = 10.0^(x / 10)
+
+# one-sided density per Hz at f = |ω|/2π → two-sided density per unit of ω/2π in ps: ⟨s(ω)s(ω′)*⟩ = 2πδ(ω − ω′)S
+_two_sided(S, ω) = 1e12 * (S isa Real ? S : S(abs(ω) / 2π * 1e12)) / 2
