@@ -16,12 +16,12 @@ From the root of the repository, with `D` the path of this folder:
 
 ```bash
 D=reproduce/jacquet2027
-julia --project=$D -e 'using Pkg; Pkg.develop(path="."); Pkg.instantiate()'
+julia --project=$D -e 'using Pkg; Pkg.instantiate()'
 export NC_CACHE=$PWD/$D/output OPENBLAS_NUM_THREADS=1
 julia -t 4 --project=$D $D/nc_study_run.jl maps fit
 ```
 
-Every script is run in this way. The scripts named `*_run.jl` compute and store their results in `NC_CACHE`, one file per
+`Manifest.toml` pins the versions of the packages that produced the figures of the article (Julia 1.11). Every script is run in this way. The scripts named `*_run.jl` compute and store their results in `NC_CACHE`, one file per
 path of pump powers or per trajectory. A finished file is skipped, so that a run can be stopped and started again. The
 other scripts read these files and print tables or draw figures. The runs take from minutes to several hours each on a
 laptop with 4 threads; the figures take less than a minute once the results are stored.

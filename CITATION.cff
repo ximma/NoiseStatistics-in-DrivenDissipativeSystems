@@ -3,8 +3,8 @@ message: "If you use this software, please cite the archived release below and t
 title: "Noise statistics in driven-dissipative systems: the Julia package DrivenDissipativeNoise, with polariton horizons"
 type: software
 license: MIT
-version: 0.2.0
-date-released: 2026-12-21
+version: 0.3.0
+date-released: 2027-01-01
 doi: 10.5281/zenodo.24301904
 identifiers:
   - type: doi

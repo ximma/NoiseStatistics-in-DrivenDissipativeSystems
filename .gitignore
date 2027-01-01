@@ -4,3 +4,4 @@ Manifest.toml
 examples/output/
 results/
 reproduce/*/output/
+!reproduce/*/Manifest.toml
